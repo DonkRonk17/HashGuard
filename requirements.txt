@@ -1,0 +1,12 @@
+# No external dependencies required
+# HashGuard uses only Python standard library:
+#   - hashlib (cryptographic hashing)
+#   - json (manifest storage)
+#   - pathlib (cross-platform paths)
+#   - argparse (CLI interface)
+#   - os (directory walking)
+#   - time (timestamps)
+#   - datetime (formatting)
+#   - platform (system info)
+#
+# Python 3.8+ required

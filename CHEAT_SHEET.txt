@@ -1,0 +1,260 @@
+================================================================================
+                          HASHGUARD CHEAT SHEET
+                   File Integrity Monitor & Verification
+                              Version 1.0.0
+================================================================================
+
+QUICK START
+-----------
+1. Create manifest:     python hashguard.py init ./directory
+2. Verify integrity:    python hashguard.py verify ./directory
+3. Hash a file:         python hashguard.py hash myfile.zip
+4. Check a download:    python hashguard.py check file.zip EXPECTED_HASH
+
+================================================================================
+COMMON COMMANDS
+--------------------------------------------------------------------------------
+
+Create Hash Manifest:
+  hashguard init ./project                  # SHA-256 (default)
+  hashguard init ./project -a sha512        # SHA-512
+  hashguard init ./project --hidden         # Include hidden files
+
+Verify Directory Integrity:
+  hashguard verify ./project                # Check against manifest
+  hashguard verify ./project -m custom.json # Use custom manifest
+  hashguard verify ./project --json         # JSON output
+
+Hash a Single File:
+  hashguard hash file.zip                   # SHA-256
+  hashguard hash file.zip -a md5            # MD5
+  hashguard hash file.zip --json            # JSON output
+
+Check File Against Known Hash:
+  hashguard check file.zip abc123def...     # Verify hash match
+  hashguard check file.zip -a sha512 ABC... # SHA-512 check
+
+Compare Two Directories:
+  hashguard compare dir1/ dir2/             # Find differences
+  hashguard compare dir1/ dir2/ --json      # JSON output
+
+Diff Two Manifests:
+  hashguard diff before.json after.json     # Compare snapshots
+
+Watch for Changes:
+  hashguard watch ./project                 # Poll every 5s
+  hashguard watch ./project -i 2            # Poll every 2s
+
+Generate Report:
+  hashguard report ./project                # Text to stdout
+  hashguard report ./project -f markdown    # Markdown format
+  hashguard report ./project -f json        # JSON format
+  hashguard report ./project -f md -o r.md  # Save to file
+
+================================================================================
+CLI FLAGS & OPTIONS
+--------------------------------------------------------------------------------
+
+Global Options:
+  -h, --help            Show help message
+  --version             Show version (1.0.0)
+  -a, --algorithm ALGO  Hash algorithm: md5, sha1, sha256, sha512
+  --json                Output results as JSON
+  --hidden              Include hidden files and directories
+
+Command-Specific:
+  init:
+    directory           Directory to create manifest for
+
+  verify:
+    directory           Directory to verify
+    -m, --manifest PATH Custom manifest file path
+
+  hash:
+    file                File to compute hash for
+
+  check:
+    file                File to verify
+    expected_hash       Expected hash string
+
+  compare:
+    dir1                First directory
+    dir2                Second directory
+
+  diff:
+    manifest1           First manifest file
+    manifest2           Second manifest file
+
+  watch:
+    directory           Directory to monitor
+    -i, --interval SEC  Polling interval (default: 5.0)
+
+  report:
+    directory           Directory to report on
+    -f, --format FMT    text, json, or markdown (default: text)
+    -o, --output FILE   Save to file instead of stdout
+
+================================================================================
+PYTHON API
+--------------------------------------------------------------------------------
+
+Import:
+  from hashguard import HashGuard
+  from pathlib import Path
+
+Initialize:
+  guard = HashGuard()                    # SHA-256 default
+  guard = HashGuard(algorithm="sha512")  # SHA-512
+  guard = HashGuard(ignore_patterns=["*.log", "temp/"])
+
+Create Manifest:
+  manifest = guard.init_manifest(Path("./project"))
+  print(manifest["stats"]["total_files"])    # 42
+
+Verify Integrity:
+  result = guard.verify(Path("./project"))
+  if result["clean"]:
+      print("All good!")
+  else:
+      print(f"Modified: {result['summary']['modified']}")
+      for m in result["modified"]:
+          print(f"  Changed: {m['file']}")
+
+Hash a File:
+  h = guard.hash_file(Path("file.zip"))     # Returns hex string
+
+Check Against Expected:
+  result = guard.check_file(Path("f.zip"), "abc123...")
+  print(result["match"])                     # True or False
+
+Compare Directories:
+  diff = guard.compare_directories(Path("d1"), Path("d2"))
+  print(diff["summary"]["different"])        # Number of different files
+
+Diff Manifests:
+  diff = guard.diff_manifests(Path("m1.json"), Path("m2.json"))
+
+Generate Report:
+  text = guard.generate_report(Path("./project"), "markdown")
+  Path("report.md").write_text(text)
+
+================================================================================
+SUPPORTED HASH ALGORITHMS
+--------------------------------------------------------------------------------
+
+  md5       32 chars    Fastest       Low security (not recommended)
+  sha1      40 chars    Fast          Medium security (legacy)
+  sha256    64 chars    Good          High security (DEFAULT)
+  sha512   128 chars    Good          Highest security
+
+Usage: hashguard <command> --algorithm <algo>
+
+================================================================================
+DEFAULT IGNORE PATTERNS
+--------------------------------------------------------------------------------
+
+  __pycache__/     .git/            .svn/
+  .hg/             node_modules/    .DS_Store
+  Thumbs.db        *.pyc            *.pyo
+  .hashguard.json
+
+================================================================================
+MANIFEST FILE FORMAT
+--------------------------------------------------------------------------------
+
+Location: .hashguard.json (in target directory)
+
+Structure:
+  {
+    "hashguard_version": "1.0.0",
+    "algorithm": "sha256",
+    "created": "2026-02-07T12:00:00Z",
+    "stats": {
+      "total_files": 42,
+      "total_size": 1258291,
+      "total_size_human": "1.2 MB"
+    },
+    "files": {
+      "src/main.py": {
+        "hash": "a1b2c3d4...",
+        "size": 4096,
+        "modified": 1707300000.0
+      }
+    }
+  }
+
+================================================================================
+EXIT CODES
+--------------------------------------------------------------------------------
+
+  0    Success (or directory is clean)
+  1    Changes detected, hash mismatch, or error
+
+================================================================================
+INTEGRATION WITH OTHER TOOLS
+--------------------------------------------------------------------------------
+
+With SynapseLink:
+  from synapselink import quick_send
+  from hashguard import HashGuard
+  
+  guard = HashGuard()
+  result = guard.verify(Path("./critical"))
+  if not result["clean"]:
+      quick_send("FORGE", "Integrity Alert",
+                 f"Changes: {result['summary']}", priority="HIGH")
+
+With AgentHealth:
+  from agenthealth import AgentHealth
+  from hashguard import HashGuard
+  
+  health = AgentHealth()
+  guard = HashGuard()
+  result = guard.verify(Path("./project"))
+  health.heartbeat("ATLAS",
+      status="healthy" if result["clean"] else "degraded")
+
+With SessionReplay:
+  from sessionreplay import SessionReplay
+  from hashguard import HashGuard
+  
+  replay = SessionReplay()
+  guard = HashGuard()
+  sid = replay.start_session("ATLAS", task="Integrity check")
+  result = guard.verify(Path("./project"))
+  replay.log_output(sid, f"Integrity: {result['clean']}")
+  replay.end_session(sid, status="COMPLETED")
+
+================================================================================
+TROUBLESHOOTING
+--------------------------------------------------------------------------------
+
+Error: "Manifest not found"
+  -> Run: hashguard init ./directory
+
+Error: "Permission denied"
+  -> Check file permissions or add to ignore patterns
+
+Error: "File too large"
+  -> Files >2GB are skipped; they appear in errors list
+
+Watch not detecting changes?
+  -> Use shorter interval: hashguard watch ./dir -i 2
+
+Different hashes across platforms?
+  -> Line endings (CRLF vs LF) affect hashes; use .gitattributes
+
+================================================================================
+RESOURCES
+--------------------------------------------------------------------------------
+
+Documentation:   AutoProjects/HashGuard/README.md
+Examples:        AutoProjects/HashGuard/EXAMPLES.md
+Integration:     AutoProjects/HashGuard/INTEGRATION_PLAN.md
+Quick Starts:    AutoProjects/HashGuard/QUICK_START_GUIDES.md
+GitHub:          https://github.com/DonkRonk17/HashGuard
+Issues:          https://github.com/DonkRonk17/HashGuard/issues
+
+================================================================================
+Questions? Check Synapse or ask Forge/Atlas!
+================================================================================
